@@ -14,10 +14,19 @@ st.title("Analisa Gempa Pulau Jawa")
 st.caption("K-Means, Convex Hull Divide & Conquer, Zonasi Gempa Susulan, dan Graph Coloring")
 
 BASE_DIR = Path(__file__).parent
-CSV_PATH = BASE_DIR / "katalog_gempa.csv"
+def cari_csv():
+    kandidat = sorted((BASE_DIR / "data").glob("*.csv")) + sorted(BASE_DIR.glob("*.csv"))
+    if not kandidat:
+        st.error("File CSV tidak ditemukan. Pastikan ada file .csv di folder data/ pada repositori GitHub.")
+        st.stop()
+    return kandidat[0]
+
+
+CSV_PATH = cari_csv()
 
 LAT_MIN, LAT_MAX = -9.0, -5.5
 LON_MIN, LON_MAX = 105.0, 115.0
+
 
 # LOAD DATA & PRE PROCESSING
 @st.cache_data
@@ -29,6 +38,7 @@ def load_data():
     ].copy()
     df_jawa = df_jawa.dropna(subset=["lat", "lon", "mag"]).reset_index(drop=True)
     return df, df_jawa
+
 
 # K-MEANS
 class KMeansClustering:
@@ -62,6 +72,7 @@ class KMeansClustering:
             daftar_silhouette.append(silhouette_k)
         return daftar_inertia, daftar_silhouette
 
+
 @st.cache_data
 def cari_k_optimal(data, k_min, k_max):
     model = KMeansClustering(data, random_state=42)
@@ -70,15 +81,18 @@ def cari_k_optimal(data, k_min, k_max):
     k_best = k_range[silhouette.index(max(silhouette))]
     return k_range, inertia, silhouette, k_best
 
+
 @st.cache_data
 def jalankan_kmeans(data, k):
     model = KMeansClustering(data, k=k, random_state=42)
     hasil, centroids = model.running_kmeans()
     return hasil, centroids
 
+
 # CONVEX HULL DIVIDE & CONQUER
 def cross(o, a, b):
     return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
 
 def hull_dasar(pts):
     pts = sorted(set(pts))
@@ -94,6 +108,7 @@ def hull_dasar(pts):
             atas.pop()
         atas.append(p)
     return bawah[:-1] + atas[:-1]
+
 
 def tangen(L, R, atas):
     i = max(range(len(L)), key=lambda k: L[k])
@@ -118,6 +133,7 @@ def tangen(L, R, atas):
                 berubah = True
     return i, j
 
+
 def jalur(poly, awal, akhir):
     hasil, k = [poly[awal]], awal
     while k != akhir:
@@ -125,12 +141,14 @@ def jalur(poly, awal, akhir):
         hasil.append(poly[k])
     return hasil
 
+
 def gabung(L, R):
     if len(L) < 3 or len(R) < 3:
         return hull_dasar(L + R)
     il, jl = tangen(L, R, atas=False)
     iu, ju = tangen(L, R, atas=True)
     return hull_dasar(jalur(L, iu, il) + jalur(R, jl, ju))
+
 
 def convex_hull_dc(titik):
     pts = sorted(set(map(tuple, titik)))
@@ -143,6 +161,7 @@ def convex_hull_dc(titik):
 
     return rekursi(pts)
 
+
 def luas_poligon(poly):
     if len(poly) < 3:
         return 0.0
@@ -150,7 +169,8 @@ def luas_poligon(poly):
             poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
     return abs(s) / 2.0
 
-# ZONASI GEMPA SUSULAN 
+
+# ZONASI GEMPA SUSULAN (SeismicZoneClassifier)
 class SeismicZoneClassifier:
     def __init__(self, radius_oranye_km=50.0, radius_kuning_km=150.0, toleransi_foreshock=0.5):
         self.radius_oranye_km = radius_oranye_km
@@ -227,17 +247,20 @@ class SeismicZoneClassifier:
 
     def tabel_ringkasan(self):
         return pd.DataFrame(self.ringkasan)
-    
+
+
 @st.cache_data
 def hitung_zona(hasil_cluster, radius_oranye, radius_kuning, toleransi):
     clf = SeismicZoneClassifier(radius_oranye, radius_kuning, toleransi)
     df_zona = clf.all_cluster(hasil_cluster)
     return df_zona, clf.tabel_ringkasan()
 
+
 def gabung_dengan_mainshock(titik_zona, titik_mainshock):
     if len(titik_zona) > 0:
         return np.vstack([titik_zona, titik_mainshock])
     return titik_mainshock
+
 
 @st.cache_data
 def hitung_hull_zona(df_zona):
@@ -265,6 +288,8 @@ def hitung_hull_zona(df_zona):
 
 
 # GRAPH COLORING (Welsh-Powell)
+
+
 def poligon(poly_a, poly_b):
     def ambil_sumbu(poly):
         daftar_sumbu = []
@@ -293,10 +318,12 @@ def poligon(poly_a, poly_b):
             return False
     return True
 
+
 def jarak_antar_poligon(p1, p2):
     dx = p1[0] - p2[0]
     dy = p1[1] - p2[1]
     return (dx ** 2 + dy ** 2) ** 0.5
+
 
 def jarak_minimum(poly_a, poly_b):
     jarak_terkecil = None
@@ -306,6 +333,7 @@ def jarak_minimum(poly_a, poly_b):
             if jarak_terkecil is None or jarak < jarak_terkecil:
                 jarak_terkecil = jarak
     return jarak_terkecil
+
 
 class GraphColoringZona:
     def __init__(self, tepi=0.5):
@@ -357,8 +385,10 @@ def hitung_graph(hasil_zona, tepi):
     return graph, warna
 
 
-# PETA ZONA 
+# PETA ZONA (matplotlib, tanpa cartopy)
 PALET_BORDER = ["navy", "darkgreen", "purple", "black", "brown", "teal"]
+
+
 def gambar_peta_zona(df_jawa, hasil_zona, warna_klaster):
     fig, ax = plt.subplots(figsize=(13, 9))
     ax.set_facecolor("#cfe6f7")
@@ -419,8 +449,10 @@ def gambar_peta_zona(df_jawa, hasil_zona, warna_klaster):
 
 # TAMPILAN STREAMLIT
 df, df_jawa = load_data()
-K_MIN, K_MAX = 6, 9         
-K = 9                        
+
+# PARAMETER TETAP (sama dengan notebook Colab)
+K_MIN, K_MAX = 6, 9          # rentang pencarian k untuk grafik elbow & silhouette
+K = 9                        # jumlah klaster yang dipakai
 RADIUS_ORANYE = 50.0
 RADIUS_KUNING = 150.0
 TOLERANSI_FORESHOCK = 0.5
@@ -438,7 +470,7 @@ tab_data, tab_kmeans, tab_hull, tab_zona, tab_graph = st.tabs(
     ["Data & Eksplorasi", "K-Means", "Convex Hull", "Zona Risiko", "Graph Coloring"]
 )
 
-# TAB DATA
+# TAB 1: DATA
 with tab_data:
     col1, col2 = st.columns(2)
     col1.metric("Jumlah data gempa seluruh Indonesia", f"{len(df):,}")
@@ -462,7 +494,7 @@ with tab_data:
     st.subheader("Sampel data Pulau Jawa")
     st.dataframe(df_jawa.head(100))
 
-# TAB K-MEANS
+# TAB 2: K-MEANS
 with tab_kmeans:
     st.subheader("Pencarian k optimal")
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
@@ -500,7 +532,7 @@ with tab_kmeans:
     plt.tight_layout()
     st.pyplot(fig)
 
-# TAB CONVEX HULL PER KLASTER
+# TAB 3: CONVEX HULL PER KLASTER
 with tab_hull:
     K = k_terbaik
     hull_cluster = {}
@@ -544,7 +576,7 @@ with tab_hull:
     })
     st.dataframe(luas.set_index("cluster"))
 
-# TAB ZONA RISIKO
+# TAB 4: ZONA RISIKO
 with tab_zona:
     st.subheader("Ringkasan zonasi per klaster")
     st.dataframe(ringkasan_zona.set_index("cluster"))
@@ -562,7 +594,7 @@ with tab_zona:
     ])
     st.dataframe(luas_zona.set_index("cluster"))
 
-# TAB GRAPH COLORING
+# TAB 5: GRAPH COLORING
 with tab_graph:
     st.subheader("Ketetanggaan antar klaster")
     st.caption("Dua klaster bertetangga jika hull zona kuning mereka beririsan atau berjarak ≤ parameter tepi.")
