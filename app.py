@@ -462,11 +462,6 @@ with tab_data:
     plt.legend(title='Magnitude', bbox_to_anchor=(1.05, 1), loc='upper left')
     tampil(fig)
 
-    fig = plt.figure(figsize=(10, 6))
-    sns.heatmap(df.corr(numeric_only=True), annot=True, cmap='gist_rainbow', fmt='.2f')
-    plt.title('Korelasi Heatmap dari data gempa')
-    tampil(fig)
-
     st.subheader("Sampel data Pulau Jawa")
     st.dataframe(df_jawa.head())
 
