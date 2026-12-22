@@ -288,8 +288,6 @@ def hitung_hull_zona(df_zona):
 
 
 # GRAPH COLORING (Welsh-Powell)
-
-
 def poligon(poly_a, poly_b):
     def ambil_sumbu(poly):
         daftar_sumbu = []
@@ -451,14 +449,14 @@ def gambar_peta_zona(df_jawa, hasil_zona, warna_klaster):
 df, df_jawa = load_data()
 
 # PARAMETER TETAP (sama dengan notebook Colab)
-K_MIN, K_MAX = 6, 9          # rentang pencarian k untuk grafik elbow & silhouette
-K = 9                        # jumlah klaster yang dipakai
+K_MIN, K_MAX = 2, 9          # rentang pencarian k, sama dengan notebook Colab
 RADIUS_ORANYE = 50.0
 RADIUS_KUNING = 150.0
 TOLERANSI_FORESHOCK = 0.5
 TEPI_GRAPH = 0.5
 
 k_range, daftar_inertia, daftar_silhouette, k_best = cari_k_optimal(df_jawa, K_MIN, K_MAX)
+K = k_best                   # jumlah klaster = k terbaik dari silhouette
 k_terbaik = K
 
 hasil_cluster, centroids = jalankan_kmeans(df_jawa, k_terbaik)
@@ -568,11 +566,11 @@ with tab_hull:
     plt.tight_layout()
     st.pyplot(fig)
 
-    st.subheader("Luas area per klaster")
+    st.subheader("Luas area per klaster (derajat², planar)")
     luas = pd.DataFrame({
         "cluster": list(hull_cluster.keys()),
         "jumlah_simpul_hull": [len(p) for p in hull_cluster.values()],
-        "luas_km2_approx": [luas_poligon(p) for p in hull_cluster.values()],
+        "luas_deg2": [luas_poligon(p) for p in hull_cluster.values()],
     })
     st.dataframe(luas.set_index("cluster"))
 
@@ -585,11 +583,11 @@ with tab_zona:
     fig_peta = gambar_peta_zona(df_jawa, hasil_zona, warna_klaster)
     st.pyplot(fig_peta)
 
-    st.subheader("Luas hull zona per klaster (km²)")
+    st.subheader("Luas hull zona per klaster (derajat², planar)")
     luas_zona = pd.DataFrame([
         {"cluster": c,
-         "luas_oranye_km2": info["luas_oranye_km2"],
-         "luas_kuning_km2": info["luas_kuning_km2"]}
+         "luas_oranye_deg2": info["luas_oranye_km2"],
+         "luas_kuning_deg2": info["luas_kuning_km2"]}
         for c, info in hasil_zona.items()
     ])
     st.dataframe(luas_zona.set_index("cluster"))
